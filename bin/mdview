@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# mdview: HiDPI Kitty Markdown + Mermaid Viewer & Line-Anchored Commenter
+# ==============================================================================
+
+set -euo pipefail
+
+# Resolve symlinked script directory portably (Linux & macOS).
+_src="${BASH_SOURCE[0]}"
+while [[ -L "${_src}" ]]; do
+  _dir="$(cd -P "$(dirname "${_src}")" >/dev/null 2>&1 && pwd)"
+  _src="$(readlink "${_src}")"
+  [[ "${_src}" != /* ]] && _src="${_dir}/${_src}"
+done
+REPO_ROOT="$(cd -P "$(dirname "${_src}")/.." >/dev/null 2>&1 && pwd)"
+
+exec python3 -P "${REPO_ROOT}/scripts/mdview.py" "$@"
