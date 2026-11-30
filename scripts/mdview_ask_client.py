@@ -63,7 +63,11 @@ def parse_backend_command(cmd_str: str | None) -> tuple[str, ...]:
     raise AskBackendError(
         "No Q&A backend configured: set MDVIEW_ASK_CMD or [ask].command."
     )
-  return tuple(tokens)
+  expanded = tuple(
+      os.path.expanduser(tok) if (tok == "~" or tok.startswith("~/")) else tok
+      for tok in tokens
+  )
+  return expanded
 
 
 # Governing: docs/openspec/specs/ask_drawer/spec.md#req-0004

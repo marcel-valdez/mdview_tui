@@ -478,6 +478,23 @@ class AskSubprocessClientIntegrationTests(unittest.TestCase):
     return path
 
   # Governing: docs/openspec/specs/ask_drawer/spec.md#req-0004
+  def test_parse_backend_command_expands_tilde_paths(self) -> None:
+    home = os.path.expanduser("~")
+    argv = mdview_ask_client.parse_backend_command(
+        "python3 ~/.googlerc.d/bin/mdview-jetski-ask --flag"
+    )
+    self.assertEqual(
+        argv,
+        ("python3", os.path.join(home, ".googlerc.d/bin/mdview-jetski-ask"), "--flag"),
+    )
+    direct = mdview_ask_client.parse_backend_command(
+        "~/.googlerc.d/bin/mdview-jetski-ask"
+    )
+    self.assertEqual(
+        direct, (os.path.join(home, ".googlerc.d/bin/mdview-jetski-ask"),)
+    )
+
+  # Governing: docs/openspec/specs/ask_drawer/spec.md#req-0004
   def test_streams_ndjson_and_ignores_malformed_stdout_lines(self) -> None:
     with tempfile.TemporaryDirectory() as tmpdir:
       script = self._write_script(
