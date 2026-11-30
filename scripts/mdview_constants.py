@@ -48,9 +48,11 @@ DEFAULT_VIEWPORT_ROWS: int = 45
 
 CACHE_REL_DIR: str = ".cache/mdview"
 REVIEWS_REL_DIR: str = ".local/share/mdview/reviews"
+QA_REL_DIR: str = ".local/share/mdview/qa"
 LAST_REVIEW_REL_PATH: str = ".local/share/mdview/last_review.txt"
 QUEUE_REL_PATH: str = ".cache/mdview/queued_target.json"
 QUEUE_TTL_SECONDS: float = 60.0
+ASK_PROTOCOL_VERSION: int = 1
 
 UNICODE_PLACEHOLDER_CHAR: str = "\U0010eeee"
 

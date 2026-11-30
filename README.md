@@ -47,11 +47,13 @@ a line-anchored review commenter.
 ./bin/mdview --no-tui --diagrams=unicode -w 100 path/to/document.md
 ```
 
-Press `?` or `h` inside the viewer for the complete keyboard shortcut reference.
+Press `?` or `h` inside the viewer for the live keyboard shortcut reference, or
+see [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md) for TOML configuration and
+keybinding notation (`mdview --check-config`).
 
 ## Dependencies
 
-- Python `3.10+` (standard library only)
+- Python `3.11+` (standard library only, including `tomllib`)
 - `mdcat` (`--ansi --theme=dracula`) for Markdown typography
 - `kitten` (`icat --unicode-placeholder`) + Kitty `>= 0.28.0` for HiDPI diagrams
 - Node.js + `playwright-core` + `mermaid` + Chrome/Chromium for PNG rendering

@@ -403,6 +403,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
       default=None,
       help="Queue FILE (60s TTL) for instant open on next kitty_mod+m shortcut.",
   )
+  # Governing: docs/openspec/specs/config/spec.md#req-0001
+  parser.add_argument(
+      "--config",
+      metavar="PATH",
+      default=None,
+      help="Override path to mdview TOML configuration file.",
+  )
+  # Governing: docs/openspec/specs/config/spec.md#req-0004
+  parser.add_argument(
+      "--check-config",
+      action="store_true",
+      help="Validate resolved TOML configuration and exit without opening TUI.",
+  )
   return parser
 
 
@@ -440,6 +453,15 @@ def main(argv: Sequence[str] | None = None) -> int:
   mode = mdview_constants.DiagramMode(args.diagrams)
   in_tmux = bool(os.environ.get("TMUX"))
 
+  import mdview_config
+
+  loaded_config = mdview_config.load_config(cli_config=args.config)
+  if args.check_config:
+    rc, report = mdview_config.format_check_config_report(loaded_config)
+    sys.stdout.write(report)
+    sys.stdout.flush()
+    return rc
+
   if args.queue is not None:
     import mdview_picker
 
@@ -461,11 +483,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     first_pass = True
     while True:
       selected: str | None = None
+      active_dir = mdview_picker.detect_active_jetski_artifact_dir()
       if first_pass:
         first_pass = False
         selected = mdview_picker.consume_queued_target()
       if selected is None:
-        active_dir = mdview_picker.detect_active_jetski_artifact_dir()
         candidates = mdview_picker.collect_markdown_candidates(
             active_jetski_dir=active_dir
         )
@@ -485,6 +507,8 @@ def main(argv: Sequence[str] | None = None) -> int:
           diagram_mode=mode,
           tmux_passthrough=in_tmux,
           cache_dir=args.cache_dir,
+          config=loaded_config,
+          session_dir=active_dir,
       )
       if outcome.switch_to_picker:
         continue
@@ -498,6 +522,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     import mdview_picker
     import mdview_tui
 
+    active_dir = mdview_picker.detect_active_jetski_artifact_dir()
     current_file: str | None = args.file
     while current_file:
       outcome = mdview_tui.run_interactive_tui(
@@ -505,6 +530,8 @@ def main(argv: Sequence[str] | None = None) -> int:
           diagram_mode=mode,
           tmux_passthrough=in_tmux,
           cache_dir=args.cache_dir,
+          config=loaded_config,
+          session_dir=active_dir,
       )
       if outcome.switch_to_picker:
         active_dir = mdview_picker.detect_active_jetski_artifact_dir()
