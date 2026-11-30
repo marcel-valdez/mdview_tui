@@ -139,6 +139,20 @@ keys:
 - `search`: `submit` (`Enter`), `cancel` (`Esc`, `C-g`)
 - `help`: `close` (`?`, `h`, `q`, `Esc`, `C-g`, `Enter`, `Space`)
 
+## Including Override Config Files (`include`)
+
+A base `config.toml` can layer one or more external override TOML files via a
+top-level `include` string or list (supporting `~` expansion and paths relative
+to the base file). Existing included files are deep-merged in order so they
+override matching keys in the base config while preserving other keys. If an
+included file does not exist, `mdview` emits a non-fatal warning and continues
+loading the rest of the configuration so shared dotfiles remain reusable across
+environments:
+
+```toml
+include = ["~/.googlerc.d/config/mdview/config.toml"]
+```
+
 ## Example `~/.config/mdview/config.toml`
 
 ```toml

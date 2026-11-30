@@ -44,7 +44,9 @@ _ASK_KNOWN_SCALAR_KEYS: frozenset[str] = frozenset({
     "max_excerpt_lines",
 })
 
-_TOP_LEVEL_KNOWN_KEYS: frozenset[str] = frozenset({"keybindings", "ask"})
+_TOP_LEVEL_KNOWN_KEYS: frozenset[str] = frozenset(
+    {"include", "keybindings", "ask"}
+)
 
 # Governing: docs/openspec/specs/config/spec.md#req-0002
 # Governing: docs/openspec/specs/ask_drawer/spec.md#req-0002
@@ -341,6 +343,106 @@ def _parse_ask_settings(
   )
 
 
+def _deep_merge_toml(
+    base: dict[str, object], overlay: Mapping[str, object]
+) -> dict[str, object]:
+  """Deep-merges TOML table `overlay` over `base` without mutating inputs."""
+  merged: dict[str, object] = dict(base)
+  for key, val in overlay.items():
+    prev = merged.get(key)
+    if isinstance(prev, dict) and isinstance(val, Mapping):
+      merged[key] = _deep_merge_toml(prev, val)
+    else:
+      merged[key] = val
+  return merged
+
+
+# Governing: docs/openspec/specs/config/spec.md#req-0001
+# Governing: docs/openspec/specs/config/spec.md#req-0004
+def _load_merged_toml_file(
+    path: str,
+    warnings: list[tui_keybindings.ValidationWarning],
+    visited: set[str],
+) -> dict[str, object] | None:
+  """Loads `path` and recursively deep-merges any existing `include` overlays."""
+  canonical = os.path.realpath(path)
+  visited.add(canonical)
+  try:
+    with open(canonical, "rb") as f:
+      raw_doc = tomllib.load(f)
+  except (OSError, tomllib.TOMLDecodeError) as exc:
+    warnings.append(
+        tui_keybindings.ValidationWarning(
+            code="toml_syntax_error",
+            message=f"Failed to parse {path}: {exc} (using defaults).",
+        )
+    )
+    return None
+
+  merged: dict[str, object] = {
+      k: v for k, v in raw_doc.items() if k != "include"
+  }
+  raw_inc = raw_doc.get("include")
+  if raw_inc is None:
+    return merged
+
+  inc_paths: list[str] = []
+  if isinstance(raw_inc, str):
+    if raw_inc.strip():
+      inc_paths.append(raw_inc.strip())
+  elif isinstance(raw_inc, list):
+    for item in raw_inc:
+      if isinstance(item, str) and item.strip():
+        inc_paths.append(item.strip())
+      else:
+        warnings.append(
+            tui_keybindings.ValidationWarning(
+                code="invalid_include",
+                message=f"Non-string or empty include entry {item!r} in {path}.",
+                key="include",
+            )
+        )
+  else:
+    warnings.append(
+        tui_keybindings.ValidationWarning(
+            code="invalid_include",
+            message=f"'include' in {path} must be a path string or list of paths.",
+            key="include",
+        )
+    )
+    return merged
+
+  base_dir = os.path.dirname(canonical)
+  for raw_target in inc_paths:
+    expanded = os.path.expanduser(raw_target)
+    if not os.path.isabs(expanded):
+      expanded = os.path.join(base_dir, expanded)
+    if not os.path.isfile(expanded):
+      warnings.append(
+          tui_keybindings.ValidationWarning(
+              code="missing_include",
+              message=f"Included config file not found: {expanded} (skipping).",
+              key="include",
+          )
+      )
+      continue
+    inc_canonical = os.path.realpath(expanded)
+    if inc_canonical in visited:
+      warnings.append(
+          tui_keybindings.ValidationWarning(
+              code="include_cycle",
+              message=f"Skipping cyclic config include: {expanded}.",
+              key="include",
+          )
+      )
+      continue
+    overlay_doc = _load_merged_toml_file(expanded, warnings, visited)
+    if overlay_doc is not None:
+      merged = _deep_merge_toml(merged, overlay_doc)
+
+  return merged
+
+
 # Governing: docs/openspec/specs/config/spec.md#req-0001
 # Governing: docs/openspec/specs/config/spec.md#req-0004
 def load_config(
@@ -387,16 +489,8 @@ def load_config(
         warnings=tuple(warnings),
     )
 
-  try:
-    with open(config_path, "rb") as f:
-      raw_doc = tomllib.load(f)
-  except (OSError, tomllib.TOMLDecodeError) as exc:
-    warnings.append(
-        tui_keybindings.ValidationWarning(
-            code="toml_syntax_error",
-            message=f"Failed to parse {config_path}: {exc} (using defaults).",
-        )
-    )
+  raw_doc = _load_merged_toml_file(config_path, warnings, set())
+  if raw_doc is None:
     keymap, km_warnings = resolver.resolve(None)
     warnings.extend(km_warnings)
     ask = _parse_ask_settings(None, env, warnings)

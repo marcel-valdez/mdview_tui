@@ -354,6 +354,65 @@ class MdviewConfigLoaderTests(unittest.TestCase):
           "quit_export",
       )
 
+  # Governing: docs/openspec/specs/config/spec.md#req-0001
+  # Governing: docs/openspec/specs/config/spec.md#req-0004
+  def test_include_overlay_deep_merges_and_warns_nonfatally_on_missing_include(self) -> None:
+    with tempfile.TemporaryDirectory() as tmpdir:
+      overlay_path = os.path.join(tmpdir, "overlay.toml")
+      with open(overlay_path, "w", encoding="utf-8") as f:
+        f.write(
+            "[ask]\n"
+            'command = "custom-ask --fast"\n'
+            "\n"
+            "[keybindings.normal]\n"
+            'ask = ["A"]\n'
+        )
+      base_path = os.path.join(tmpdir, "config.toml")
+      missing_path = os.path.join(tmpdir, "missing.toml")
+      with open(base_path, "w", encoding="utf-8") as f:
+        f.write(
+            f'include = ["overlay.toml", "{missing_path}"]\n'
+            "\n"
+            "[ask]\n"
+            "compact_height_pct = 30\n"
+            'command = "base-ask"\n'
+            "\n"
+            "[keybindings.normal]\n"
+            'toggle_ask_drawer = ["T"]\n'
+        )
+
+      cfg = mdview_config.load_config(cli_config=base_path, environ={})
+      # Overlay overrides [ask].command while preserving base compact_height_pct
+      # and base keybindings.
+      self.assertEqual(cfg.ask.command, "custom-ask --fast")
+      self.assertEqual(cfg.ask.compact_height_pct, 30)
+      self.assertEqual(
+          cfg.keymap.lookup("normal", tui_keybindings.KeyChord("A")), "ask"
+      )
+      self.assertEqual(
+          cfg.keymap.lookup("normal", tui_keybindings.KeyChord("T")),
+          "toggle_ask_drawer",
+      )
+      # Missing included file emits non-fatal warning without aborting load.
+      missing_warns = [w for w in cfg.warnings if w.code == "missing_include"]
+      self.assertEqual(len(missing_warns), 1)
+      self.assertIn(missing_path, missing_warns[0].message)
+
+  # Governing: docs/openspec/specs/config/spec.md#req-0001
+  # Governing: docs/openspec/specs/config/spec.md#req-0004
+  def test_include_cycle_emits_warning_without_infinite_recursion(self) -> None:
+    with tempfile.TemporaryDirectory() as tmpdir:
+      a_path = os.path.join(tmpdir, "a.toml")
+      b_path = os.path.join(tmpdir, "b.toml")
+      with open(a_path, "w", encoding="utf-8") as f:
+        f.write('include = ["b.toml"]\n[ask]\ncompact_height_pct = 30\n')
+      with open(b_path, "w", encoding="utf-8") as f:
+        f.write('include = ["a.toml"]\n[ask]\nexpanded_height_pct = 70\n')
+      cfg = mdview_config.load_config(cli_config=a_path, environ={})
+      self.assertEqual(cfg.ask.compact_height_pct, 30)
+      self.assertEqual(cfg.ask.expanded_height_pct, 70)
+      self.assertTrue(any(w.code == "include_cycle" for w in cfg.warnings))
+
   # Governing: docs/openspec/specs/config/spec.md#req-0004
   def test_unbinding_all_normal_quit_actions_emits_warning(self) -> None:
     with tempfile.TemporaryDirectory() as tmpdir:

@@ -165,6 +165,12 @@ flowchart LR
     cancel = ["Esc"]
     ```
 
+-   **Overlay composition (`include`)**: A base `config.toml` may list optional
+    external overlay files via top-level `include = [...]` (supporting `~` and
+    relative paths). Existing files are recursively deep-merged over the base
+    table in order (later includes win); missing included files emit a
+    non-fatal `missing_include` warning and loading continues so shared base
+    configs work across environments without failing fast.
 -   **Python version floor**: Requires Python 3.11+ for stdlib `tomllib`
     (already satisfied on Cloudtop Python 3.13 and modern macOS Homebrew
     Python).

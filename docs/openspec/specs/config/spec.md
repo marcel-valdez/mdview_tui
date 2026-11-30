@@ -41,11 +41,37 @@ an error. When an explicitly specified `--config <path>` or `MDVIEW_CONFIG`
 path does not exist, `mdview` MUST fall back to built-in defaults and surface
 a non-fatal warning notice.
 
+A configuration file MAY specify a top-level `include` key (a single path
+string or list of path strings, supporting `~` expansion and paths relative to
+the including file's directory) to layer additional TOML override files on top
+of the base configuration:
+
+-   Each existing included file MUST be deep-merged in order over the base
+    document so included keys override base keys (and later includes override
+    earlier ones) while preserving non-overridden sibling keys within `[ask]`
+    and `[keybindings.<mode>]`.
+-   Missing included files MUST emit a non-fatal validation warning naming the
+    missing path and continue loading the remaining configuration and other
+    includes without failing fast, so a shared base config can be reused across
+    different environments.
+-   Include cycles MUST be detected and skipped with a non-fatal validation
+    warning, and malformed TOML in an existing included file MUST emit a
+    non-fatal warning without discarding valid settings from other files.
+
 #### Scenario: Default startup without a config file
 
 -   **WHEN** neither `--config` nor `MDVIEW_CONFIG` is set and
     `~/.config/mdview/config.toml` does not exist
 -   **THEN** `mdview` starts with built-in defaults and displays no warning
+
+#### Scenario: Included overlay TOML overrides base settings cleanly
+
+-   **WHEN** `~/.config/mdview/config.toml` sets `[ask].compact_height_pct = 30`
+    and `include = ["~/.local/overlay.toml", "~/.local/missing.toml"]`, and
+    `overlay.toml` sets `[ask].command = "custom-ask"`
+-   **THEN** `mdview` loads `command = "custom-ask"` while retaining
+    `compact_height_pct = 30`, emits a non-fatal `missing_include` warning for
+    `missing.toml`, and continues running without failing fast
 
 ### REQ-0002: Mode-scoped keybinding customization {#req-0002}
 
